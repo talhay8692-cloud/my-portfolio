@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Cyberpunk Welcome Dashboard</title>
+<style>
+:root {
+    --bg: #02061b;
+    --glow: #9b00ff;
+    --accent: #6d33ff;
+    --text: #e8e8ff;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;}
+body{
+    min-height:100vh;
+    background: radial-gradient(circle at top, rgba(111,33,255,.12), transparent 22%),
+                            linear-gradient(180deg, #02031c 0%, #02061b 45%, #070a26 100%);
+    color: var(--text);
+    font-family: "Segoe UI", Roboto, sans-serif;
+}
+canvas{position:fixed; inset:0; z-index:1;}
+.dashboard{position:relative; z-index:2; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:2rem;}
+.center-panel{position:relative; width:min(92vw, 920px); padding:3rem; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2rem;}
+.ring{position:absolute; inset:50%; width:500px; height:500px; transform:translate(-50%,-50%) rotate(0deg); border-radius:50%; pointer-events:none; animation:spin 16s linear infinite;}
+.ring::before, .ring::after{
+    content:'';
+    position:absolute;
+    inset:0;
+    border-radius:50%;
+}
+.ring::before{
+    box-shadow:
+        0 0 80px rgba(155,0,255,.22),
+        inset 0 0 90px rgba(155,0,255,.12);
+}
+.ring::after{
+    top:14px; left:14px; right:14px; bottom:14px;
+    border:1px dashed rgba(155,0,255,.45);
+    filter:drop-shadow(0 0 18px rgba(155,0,255,.65));
+}
+@keyframes spin { to { transform:translate(-50%,-50%) rotate(360deg); } }
+.glow-box{position:relative; display:flex; align-items:center; justify-content:center;}
+.title{
+    position:relative;
+    font-size:min(14vw,140px);
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    text-align:center;
+    color:#fff;
+    line-height:.85;
+    mix-blend-mode:screen;
+}
+.title::before,
+.title::after{
+    content:attr(data-text);
+    position:absolute;
+    top:0;
+    left:0;
+    width:100%;
+    color:var(--glow);
+    opacity:.7;
+}
+.title::before{
+    clip-path: polygon(0 0,100% 0,100% 40%,0 40%);
+}
+.title::after{
+    color:#6d33ff;
+    opacity:.55;
+    clip-path: polygon(0 55%,100% 55%,100% 100%,0 100%);
+    transform: translate(5px,-5px);
+}
+.title.glitch::before{ animation:glitchTop 2.5s infinite linear alternate-reverse; }
+.title.glitch::after{ animation:glitchBot 3s infinite linear alternate-reverse; }
+@keyframes glitchTop{
+    0%{transform:translate(2px,-2px) skewX(-3deg);}
+    20%{transform:translate(-2px,-1px) skewX(3deg);}
+    40%{transform:translate(2px,-3px) skewX(-2deg);}
+    60%{transform:translate(-1px,-2px) skewX(2deg);}
+    80%{transform:translate(3px,0) skewX(-1deg);}
+    100%{transform:translate(0,0) skewX(0);}
+}
+@keyframes glitchBot{
+    0%{transform:translate(-3px,3px) skewX(3deg);}
+    20%{transform:translate(2px,2px) skewX(-4deg);}
+    40%{transform:translate(-1px,3px) skewX(2deg);}
+    60%{transform:translate(1px,1px) skewX(-1deg);}
+    80%{transform:translate(-2px,2px) skewX(1deg);}
+    100%{transform:translate(0,0) skewX(0);}
+}
+.glitch-overlay{
+    position:absolute;
+    inset:0;
+    background:radial-gradient(circle, rgba(155,0,255,.15), transparent 34%);
+    filter: blur(12px);
+    pointer-events:none;
+}
+.subtitle{
+    font-size:clamp(1rem,2vw,1.5rem);
+    letter-spacing:.18em;
+    color:#b8b4ff;
+    opacity:.92;
+    text-transform:uppercase;
+    text-align:center;
+    min-height:2.5rem;
+}
+.cursor{
+    display:inline-block;
+    width:.9ch;
+    background:var(--glow);
+    margin-left:.25rem;
+    animation:blink 1s steps(1) infinite;
+}
+@keyframes blink{ 0%,50%{opacity:1;} 51%,100%{opacity:0;} }
+.digital-rain{
+    position:absolute;
+    inset:0;
+    z-index:0;
+    background-image:
+        linear-gradient(transparent 80%, rgba(255,255,255,.08) 80%),
+        linear-gradient(90deg, transparent 88%, rgba(255,255,255,.04) 88%);
+    background-size:2px 28px, 100% 44px;
+    opacity:.31;
+    pointer-events:none;
+    animation:rain 4s linear infinite;
+}
+@keyframes rain{
+    from{background-position:0 0,0 0;}
+    to{background-position:0 56px,0 56px;}
+}
+@media (max-width:640px){
+    .ring{width:340px;height:340px;}
+    .title{font-size:min(22vw,96px);}
+    .center-panel{padding:1.5rem;gap:1.5rem;}
+}
+</style>
+</head>
+<body>
+<div class="digital-rain"></div>
+<canvas id="particleCanvas"></canvas>
+<div class="dashboard">
+    <div class="center-panel">
+        <div class="ring"></div>
+        <div class="glow-box">
+            <h1 class="title glitch" data-text="TALHA">TALHA</h1>
+            <div class="glitch-overlay"></div>
+        </div>
+        <div class="subtitle" id="subtitle"></div>
+    </div>
+</div>
+<script>
+const canvas = document.getElementById("particleCanvas");
+const ctx = canvas.getContext("2d");
+let w = canvas.width = window.innerWidth;
+let h = canvas.height = window.innerHeight;
+const particles = [];
+const count = Math.round((w * h) / 24000);
+for (let i = 0; i < count; i++) {
+    particles.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() * 0.6) - 0.2,
+        vy: (Math.random() * 0.8) + 0.4,
+        r: Math.random() * 1.5 + 0.7,
+        alpha: Math.random() * 0.24 + 0.14
+    });
+}
+function resize() {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+}
+window.addEventListener("resize", resize);
+function draw() {
+    ctx.clearRect(0, 0, w, h);
+    const glow = ctx.createRadialGradient(w * 0.8, h * 0.15, 0, w * 0.8, h * 0.15, w * 0.55);
+    glow.addColorStop(0, "rgba(120, 50, 255, 0.17)");
+    glow.addColorStop(1, "transparent");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+    particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.y > h + 20) { p.y = -20; p.x = Math.random() * w; }
+        if (p.x < -10) { p.x = w + 10; }
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(156, 102, 255," + p.alpha + ")";
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    requestAnimationFrame(draw);
+}
+draw();
+const text = "SYSTEM READY... WELCOME COMMANDER.";
+const subtitle = document.getElementById("subtitle");
+let idx = 0;
+function type() {
+    subtitle.textContent = text.slice(0, idx);
+    idx++;
+    if (idx <= text.length) {
+        setTimeout(type, 80 + Math.random() * 40);
+    } else {
+        setTimeout(() => { idx = 0; type(); }, 3000);
+    }
+}
+type();
+</script>
+</body>
+</html>
